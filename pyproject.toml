@@ -1,0 +1,35 @@
+[project]
+name = "naics-vectors"
+version = "0.1.0"
+description = "Flat and hierarchy-aware embeddings of NAICS 2022 codes"
+requires-python = ">=3.12"
+dependencies = [
+    "torch>=2.7",
+    "torchvision",             # EmbeddingGemma 2 also handles images, and loads these even for text
+    "pillow",
+    "sentence-transformers>=5.4.1",  # Nemotron needs 5.4.1 or newer
+    "transformers>=5.2",
+    "datasets>=3.0",
+    "accelerate>=1.0",
+    "peft>=0.15",
+    "numpy",
+    "pandas",
+    "pyarrow",
+    "scipy",
+    "scikit-learn",
+    "markdown",
+    "matplotlib>=3.11.2",
+]
+
+[tool.uv]
+package = false
+
+# CUDA 12.8 build: runs on the RTX 4070 (sm_89) and on Blackwell (sm_120).
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+torchvision = { index = "pytorch-cu128" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true

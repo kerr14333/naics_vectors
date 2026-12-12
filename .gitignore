@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+out/
+models/
+# course: what the lessons write (your own .py files there are kept)
+course/workbench/*
+!course/workbench/*.py
+!course/workbench/*.R
+!course/workbench/README.md
+course/.obsidian/workspace*.json
