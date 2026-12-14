@@ -1,4 +1,4 @@
-"""Pictures of the embeddings, to see what "good" looks like (GUIDE section 5c).
+"""Pictures of the embeddings, to see what "good" looks like (GUIDE section 6).
 
 Makes six figures for one preset, comparing its flat and hier versions, plus a list of
 suspicious relationships:
@@ -190,7 +190,7 @@ def length_bias(series: dict, words: np.ndarray, sectors: np.ndarray, path) -> d
 def odd_relationships(sims: dict, six: list[str], tree, lca: np.ndarray, words: np.ndarray, path) -> None:
     upper = np.triu_indices(len(six), 1)
     lines = ["# Suspicious relationships", "",
-             "Found automatically; the likely reason for each kind is in GUIDE.md section 5c.", ""]
+             "Found automatically; the likely reason for each kind is in GUIDE.md section 6.", ""]
 
     def row(i, j, s, extra=""):
         return (f"| {six[i]} {tree.title[six[i]]} ({words[i]} words) | "

@@ -7,4 +7,8 @@ course/workbench/*
 !course/workbench/*.py
 !course/workbench/*.R
 !course/workbench/README.md
-course/.obsidian/workspace*.json
+course/.obsidian/
+
+# results packed on one machine and unpacked on another (src/compare_machines.py)
+results_*.tar.gz
+received/

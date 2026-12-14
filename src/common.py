@@ -143,28 +143,42 @@ def strip_template(description: str) -> str:
     return rest[:1].upper() + rest[1:] if rest else description
 
 
-def body_text(row) -> str:
+def body_text(row, part: str = "all") -> str:
     """Title, description and example activities for one CSV row:
     "{title}. {description} Examples: {index_entries}; {canada_examples}."
-    The description's standard opening is removed first (strip_template)."""
-    text = f"{row['title']}. {strip_template(row['description'])}"
+    The description's standard opening is removed first (strip_template).
+
+    part="definition" gives "{title}. {description}" only; part="examples" gives
+    "{title}. Examples: ..." only, or "" for a code without examples. They are used when
+    the two are embedded separately and averaged (encode_split, GUIDE section 6).
+    """
+    title = f"{row['title']}."
+    definition = f"{title} {strip_template(row['description'])}"
     examples = "; ".join(x for x in (row["index_entries"], row["canada_examples"]) if x)
-    if examples:
-        text += f" Examples: {examples}."
-    return text
+    if part == "definition":
+        return definition
+    if part == "examples":
+        return f"{title} Examples: {examples}." if examples else ""
+    return f"{definition} Examples: {examples}." if examples else definition
 
 
-def flat_texts(df: pd.DataFrame) -> list[str]:
-    """Texts for the flat version: each code's own words, nothing about the tree."""
-    return [body_text(row) for _, row in df.iterrows()]
+def flat_texts(df: pd.DataFrame, part: str = "all") -> list[str]:
+    """Texts for the flat version: each code's own words, nothing about the tree.
+    `part` as in body_text."""
+    return [body_text(row, part) for _, row in df.iterrows()]
 
 
-def path_texts(df: pd.DataFrame, tree: Tree) -> list[str]:
+def path_texts(df: pd.DataFrame, tree: Tree, part: str = "all") -> list[str]:
     """Texts for the hierarchical version: the same text, starting with the titles of
     every ancestor, e.g. "Manufacturing > Food Manufacturing > ... > Dog and Cat Food...".
+    `part` as in body_text; an empty part stays empty.
     """
     out = []
     for _, row in df.iterrows():
+        body = body_text(row, part)
+        if not body:
+            out.append("")
+            continue
         titles = []
         for ancestor in tree.ancestors(row["naics_code"]):
             title = tree.title[ancestor]
@@ -176,7 +190,7 @@ def path_texts(df: pd.DataFrame, tree: Tree) -> list[str]:
         if titles and titles[-1] == row["title"]:
             titles.pop()
         path = " > ".join(titles)
-        out.append(f"{path} > {body_text(row)}" if path else body_text(row))
+        out.append(f"{path} > {body}" if path else body)
     return out
 
 
@@ -314,6 +328,23 @@ def encode(model, texts: list[str], preset: dict) -> np.ndarray:
     return normalize_rows(out)
 
 
+def encode_split(model, definitions: list[str], examples: list[str], preset: dict,
+                 definition_weight: float) -> np.ndarray:
+    """Embed each code's definition and its examples separately and average the two:
+    normalize(w * definition vector + (1 - w) * examples vector), w = definition_weight.
+
+    Without this, a code with hundreds of examples gets most of its vector from them and
+    its definition counts for little (GUIDE section 6). Codes without examples ("" in
+    `examples`) keep their definition vector.
+    """
+    out = encode(model, definitions, preset)
+    have = [i for i, text in enumerate(examples) if text]
+    if have:
+        ex = encode(model, [examples[i] for i in have], preset)
+        out[have] = definition_weight * out[have] + (1 - definition_weight) * ex
+    return normalize_rows(out)
+
+
 def normalize_rows(vecs: np.ndarray) -> np.ndarray:
     """Rescale every row to length 1 (an all-zero row stays zero instead of becoming NaN)."""
     norms = np.linalg.norm(vecs, axis=1, keepdims=True)
@@ -374,7 +405,7 @@ def save_outputs(vecs: np.ndarray, df: pd.DataFrame, folder: Path, settings: dic
     # be >= 0. Tiny negatives such as -5e-6 are rounding error (GUIDE section 1).
     eigenvalues = np.linalg.eigvalsh(sim.astype(np.float64))
 
-    # Principal components, for using the vectors as predictors (GUIDE section 6).
+    # Principal components, for using the vectors as predictors (GUIDE section 7).
     k = min(config.PCA_COMPONENTS, vecs.shape[1], len(vecs))
     pca = PCA(n_components=k, random_state=config.SEED)
     components = pca.fit_transform(vecs)

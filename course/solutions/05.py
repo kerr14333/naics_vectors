@@ -7,63 +7,66 @@ import numpy as np
 
 sys.path.insert(0, "src")
 import common
-import evaluate   # the project's src/evaluate.py
 
 df, tree = common.load_data()
 six = tree.codes_at(common.SIX_DIGIT)
 idx = [tree.index[c] for c in six]
-lca = evaluate.lca_matrix(six, tree)   # same as your lesson-3 matrix, faster
-
-def r_precision(S, depth):
-    related = lca >= depth             # e.g. depth 3: same 4-digit group
-    np.fill_diagonal(related, False)
-    S = S.copy()
-    np.fill_diagonal(S, -np.inf)
-    scores = []
-    for i in range(len(S)):
-        R = related[i].sum()
-        if R > 0:
-            top = np.argsort(-S[i])[:R]          # the R nearest neighbours
-            scores.append(related[i, top].mean())
-    return np.mean(scores)
-
-versions = {"your flat": np.load("course/workbench/flat.npy"),
-            "your tuned + blend": common.blend_with_ancestors(np.load("course/workbench/tuned.npy"), tree, 0.5),
-            "project hier": np.load("out/granite/hier/embeddings.npy")}
-for name, V in versions.items():
-    S = V[idx] @ V[idx].T
-    print(f"{name:20s} 4-digit {r_precision(S, 3):.3f}   sector {r_precision(S, 1):.3f}")
-
-H = versions["project hier"][idx].astype(np.float64)
-F = versions["your flat"][idx].astype(np.float64)
+H = np.load("out/granite/hier/embeddings.npy")[idx].astype(np.float64)
+F = np.load("course/workbench/flat.npy")[idx].astype(np.float64)
 K_hier, K_flat = H @ H.T, F @ F.T
 n = len(six)
+print("smallest entry of K: hier", round(K_hier.min(), 3), "  flat", round(K_flat.min(), 3))
 
-rng = np.random.default_rng(1)
 tau, sigma = 0.5, 1.0
-TRUTH = K_hier
-L = np.linalg.cholesky(TRUTH + 1e-6 * np.eye(n))   # K = L L'; tiny jitter since K is singular
-alpha = tau * L @ rng.standard_normal(n)
-alpha -= alpha.mean()
 
-counts = rng.poisson(1.5, size=n)
-y = [alpha[i] + sigma * rng.standard_normal(counts[i]) for i in range(n)]
-seen = counts > 0
-ybar = np.array([v.mean() if len(v) else 0.0 for v in y])
+def simulate(TRUTH, seed):
+    rng = np.random.default_rng(seed)
+    L = np.linalg.cholesky(TRUTH + 1e-6 * np.eye(n))   # K = L L'; tiny jitter since K is singular
+    alpha = tau * L @ rng.standard_normal(n)
+    alpha -= alpha.mean()                              # demean
+    counts = rng.poisson(1.5, size=n)                  # observations per industry
+    ybar = np.array([(alpha[i] + sigma * rng.standard_normal(counts[i])).mean() if counts[i] else 0.0
+                     for i in range(n)])               # each industry's mean, 0 if it has no data
+    return alpha, counts, ybar
 
-def kernel_estimate(K):   # posterior mean of alpha, tau and sigma known
+def kernel_estimate(K, counts, ybar):   # the BLUP of alpha, tau and sigma known
+    seen = counts > 0
     A = tau ** 2 * K[np.ix_(seen, seen)] + np.diag(sigma ** 2 / counts[seen])
     return tau ** 2 * K[:, seen] @ np.linalg.solve(A, ybar[seen])
 
-estimates = {"no pooling (own mean)": np.where(seen, ybar, 0.0),
-             "complete pooling": np.full(n, ybar[seen].mean()),
-             "kernel, flat K": kernel_estimate(K_flat),
-             "kernel, hier K": kernel_estimate(K_hier)}
+def estimates(counts, ybar):
+    seen = counts > 0
+    return {"no pooling (own mean)": np.where(seen, ybar, 0.0),
+            "complete pooling": np.full(n, ybar[seen].mean()),
+            "kernel, flat K": kernel_estimate(K_flat, counts, ybar),
+            "kernel, hier K": kernel_estimate(K_hier, counts, ybar)}
+
+def rmse(est, alpha, which):
+    return np.sqrt(((est - alpha)[which] ** 2).mean())
+
+alpha, counts, ybar = simulate(K_hier, seed=1)
+seen = counts > 0
+everyone = np.ones(n, bool)
 print(f"{(~seen).sum()} of {n} industries have no data")
-for name, est in estimates.items():
-    rmse = lambda m: np.sqrt(((est - alpha)[m] ** 2).mean())
-    print(f"{name:22s} RMSE {rmse(np.ones(n, bool)):.3f}   industries with no data {rmse(~seen):.3f}")
+for name, est in estimates(counts, ybar).items():
+    print(f"{name:22s} RMSE {rmse(est, alpha, everyone):.3f}   industries with no data {rmse(est, alpha, ~seen):.3f}")
+
+def compare(TRUTH, seeds=range(20)):
+    results = {}
+    for seed in seeds:
+        alpha, counts, ybar = simulate(TRUTH, seed)
+        for name, est in estimates(counts, ybar).items():
+            results.setdefault(name, []).append(rmse(est, alpha, everyone))
+    for name, r in results.items():
+        print(f"{name:22s} RMSE {np.mean(r):.3f} (SD {np.std(r):.3f})")
+    wins = np.less(results["kernel, hier K"], results["kernel, flat K"]).sum()
+    print(f"hier K beats flat K in {wins} of {len(seeds)} worlds")
+
+compare(K_hier)
 
 import pandas as pd
 pd.DataFrame(K_hier, index=six, columns=six).to_csv("course/workbench/K_hier.csv")
 pd.DataFrame({"code": six, "n": counts, "ybar": ybar, "alpha": alpha}).to_csv("course/workbench/sim.csv", index=False)
+
+# ---- Your turn
+compare(K_flat)

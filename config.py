@@ -12,7 +12,7 @@ A few terms used in the comments:
   learning rate how big a step training takes each time it adjusts the model
   bf16 / fp16   storing numbers in 16 bits instead of 32: faster, half the memory
   LoRA          fine-tuning small add-on weights instead of the whole model, to save
-                memory (GUIDE section 7)
+                memory (GUIDE section 8)
 """
 
 from pathlib import Path
@@ -109,6 +109,14 @@ PRESET = "auto"  # used when --preset is not given
 
 # ------------------------------------------------------------------ text
 CHUNK_OVERLAP = 64  # tokens shared by neighbouring chunks of a long text (GUIDE section 2)
+
+# None: embed each code's whole text at once (the default; how every result in GUIDE.md
+# was made). A number such as 0.5: embed the definition (title + description) and the
+# examples separately, and average the two vectors with this share for the definition,
+# so codes with hundreds of examples don't drown out their definition (GUIDE section 6).
+# Runs made this way are saved under their own name (flat_dw0.5, hier_dw0.5).
+# The same can be set per run with --definition-weight.
+DEFINITION_WEIGHT = None
 
 # ------------------------------------------------------------------ fine-tuning (GUIDE section 4, layer 2)
 FINETUNE = {

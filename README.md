@@ -21,7 +21,7 @@ Each model is a **preset** in `config.py`. All five are open models whose licenc
 | `nemotron` | NVIDIA Nemotron-3-Embed-8B | 40 GB | 16 GB | 4,096 |
 | `harrier27b` | Microsoft harrier-oss-v1-27b | 80 GB | 54 GB | 5,376 |
 
-The first three were compared on an RTX 4070 (12 GB), and `gemma` came out best (GUIDE.md section 5a). The last two are for a large GPU such as a 96 GB Blackwell card and haven't been run end to end (GUIDE.md sections 7 and 8).
+The first three were compared on an RTX 4070 (12 GB), and their results are kept side by side; none is a clear winner, and `gemma` is the default (GUIDE.md section 6). The last two are for a large GPU such as a 96 GB Blackwell card and haven't been run end to end (GUIDE.md section 8).
 
 Without `--preset`, the scripts use `auto`: the first preset in the list `harrier27b, nemotron, gemma, granite, harrier` that fits your GPU's memory. To see what fits and what `auto` would pick:
 
@@ -97,15 +97,19 @@ This writes `out\gemma\comparison_vs_granite_harrier.md`.
 ./run_all.sh harrier27b 3 gemma
 ```
 
-The second line uses GPU 3 only. It builds `gemma` first if it isn't built yet, then `harrier27b`, and writes `out/harrier27b/comparison_vs_gemma.md` with the numbers side by side, and `out/harrier27b/explain_vs_gemma.md`, which reads them for you: a verdict, what each number means, and where the two models differ. To write that second report for any two built presets: `uv run python src/explain.py CANDIDATE BASELINE`. Put `PARTS=1` in front of the command to build the partial versions too. GUIDE.md section 8 walks through a whole run on a server, from cloning to reading the report.
+The second line uses GPU 3 only. It builds `gemma` first if it isn't built yet, then `harrier27b`, and writes `out/harrier27b/comparison_vs_gemma.md` with the numbers side by side, and `out/harrier27b/explain_vs_gemma.md`, which reads them for you: a verdict, what each number means, and where the two models differ. To write that second report for any two built presets: `uv run python src/explain.py CANDIDATE BASELINE`. Put `PARTS=1` in front of the command to build the partial versions too, and `DEFW=0.5` to also build versions with each code's definition and examples embedded separately and averaged (GUIDE.md section 6). At the end it lists every result in `out/CATALOG.md` and packs them into `results_<GPU>_<date>.tar.gz`. Copy that file to another machine and run `uv run python src/compare_machines.py report <file>` there to compare the two machines' results. GUIDE.md section 8 walks through a whole run on a server, from cloning to reading the report.
+
+## What has been made
+
+`uv run python src/catalog.py` writes `out/CATALOG.md`: every set of embeddings on disk, how it was made (model, layers, settings, GPU, date) and how it scores. Send that file to anyone who needs to know what the vectors are.
 
 ## Where the outputs go
 
-Each version writes to `out\<preset>\<version>\`, for example `out\gemma\flat\` and `out\gemma\hier\` (plus `hier_path`, `hier_path_blend` and `hier_path_tune` if you built them). Each folder holds:
+Each version writes to `out\<preset>\<version>\`, for example `out\gemma\flat\` and `out\gemma\hier\` (plus `hier_path`, `hier_path_blend` and `hier_path_tune` if you built them, and experiments with a suffix such as `_sw0.5`, `_tt2048` or `_dw0.5`). Each folder holds:
 
 | file | contents |
 |---|---|
-| `similarity.parquet` | 2,125 × 2,125 table of cosine similarities. A `naics_code` column, then one column per code. Valid as a covariance matrix (GUIDE.md section 6). |
+| `similarity.parquet` | 2,125 × 2,125 table of cosine similarities. One column per code, plus a `naics_code` column (the pandas index; R puts it last). Valid as a covariance matrix (GUIDE.md section 7). |
 | `pca.parquet` | The first 50 principal components for each code, for use as predictors. |
 | `pca_variance.csv` | The share of variation each component captures. |
 | `embeddings.npy` | The raw vectors: one row per code, in the order of `meta.csv`. |
@@ -113,7 +117,7 @@ Each version writes to `out\<preset>\<version>\`, for example `out\gemma\flat\` 
 | `manifest.json` | The model, settings, data checksum and GPU that produced the folder. |
 | `holdout.txt` | Fine-tuned versions only: the codes kept out of training, used to check generalization. |
 
-Parquet is a compact table format. Read it in R with `arrow::read_parquet()`, or in Python with `pandas.read_parquet()`. GUIDE.md section 6 has a tested R example.
+Parquet is a compact table format. Read it in R with `arrow::read_parquet()`, or in Python with `pandas.read_parquet()`. GUIDE.md section 7 has a tested R example.
 
 Fine-tuned models are saved in `models\`. Neither `out\` nor `models\` is tracked by git; rerun the scripts to rebuild them.
 
@@ -129,8 +133,10 @@ GUIDE.md section 9 walks through the code in the order it runs, with snippets. I
 | `src/embed_hier.py` | builds the hierarchical version; calls `src/finetune.py` for the training step |
 | `src/evaluate.py` | computes the metrics for every version on disk and writes `comparison.md` |
 | `src/explain.py` | writes the plain-language comparison of two presets |
-| `src/plots.py` | draws the maps and charts in `out/<preset>/plots/` (GUIDE.md section 5c) |
+| `src/plots.py` | draws the maps and charts in `out/<preset>/plots/` (GUIDE.md section 6) |
 | `src/presets.py` | lists the presets and which ones fit your GPU |
+| `src/catalog.py` | lists every set of embeddings on disk with how it was made and its scores (`out/CATALOG.md`) |
+| `src/compare_machines.py` | packs one machine's results into a file; compares a received file with this machine's results |
 | `run_all.sh` | runs everything for one preset on a Linux server |
 
 `make_pdf.py` rebuilds GUIDE.pdf from GUIDE.md. It needs Chrome or Edge installed: `uv run python make_pdf.py`.

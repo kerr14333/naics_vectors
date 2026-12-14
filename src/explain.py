@@ -4,14 +4,14 @@ evaluate.py gives the numbers side by side; this script reads them for you. It c
 CANDIDATE preset (usually a large model run on the Blackwell) with a BASELINE preset
 (usually gemma) and writes a report that says:
 
-  1. the verdict, by the rule in GUIDE.md section 8, step 6;
+  1. the verdict, by the rule in GUIDE.md section 5;
   2. what each headline number means for the two models, in words;
   3. which NAICS sectors got better or worse;
   4. which codes the candidate places better or worse, with their nearest neighbours,
      so you can see the change for yourself;
   5. which pairs of industries from different sectors the two models judge differently
      (this is where a model that "understands" industries better should show it);
-  6. the shape of the vectors (GUIDE section 5b) and what each run cost.
+  6. the shape of the vectors (GUIDE section 7) and what each run cost.
 
 Both presets must have been built first (embed_flat.py and embed_hier.py for each).
 
@@ -34,7 +34,7 @@ import config
 import evaluate
 from common import DEPTH_LABEL, GROUP, SECTOR, SIX_DIGIT
 
-# The decision rule from GUIDE.md section 8, step 6.
+# The decision rule from GUIDE.md section 5.
 MIN_RETENTION = 0.70  # semantic retention below this means meaning was lost: never switch
 MIN_GAIN = 0.02       # a gain smaller than this is within run-to-run noise
 MAX_LOSS = 0.01       # a drop bigger than this on a headline metric counts as losing
@@ -295,13 +295,13 @@ def shape_and_cost(cand: dict, base: dict, rows: np.ndarray, mc: dict, mb: dict)
     both("components for 80% / 90% / 95% of the variation (6-digit codes)",
          lambda p: " / ".join(map(str, components_for(p["vecs"][rows]))))
     both("kernel effective rank", lambda p: f"{(mb if p is base else mc)['kernel effective rank']:.1f}")
-    both("lowest similarity of any pair (the shared floor, GUIDE section 6)", floor)
+    both("lowest similarity of any pair (the shared floor, GUIDE section 7)", floor)
     both("GPU", lambda p: p["manifest"].get("gpu", "?"))
     both("flat run time", lambda p: minutes(p, "flat_manifest"))
     both("hierarchical run time", lambda p: minutes(p, "manifest"))
     lines += ["",
               "A longer vector doesn't help by itself: if both models need about the same number "
-              "of components, the extra length is unused (GUIDE section 5b). What matters is "
+              "of components, the extra length is unused (GUIDE section 7). What matters is "
               "sections 1–5. Run time matters if you'll rebuild the vectors often, for example "
               "for a new NAICS edition.", ""]
     return lines
@@ -331,8 +331,8 @@ def main() -> None:
 
     lines = [f"# Is `{cand['name']}` better than `{base['name']}`?", "",
              f"Version compared: `{args.version}`. Built from `out/{cand['name']}/` and "
-             f"`out/{base['name']}/`. Metrics are explained in GUIDE.md section 5; the "
-             "decision rule is in section 8, step 6.", ""]
+             f"`out/{base['name']}/`. The metrics and the decision rule "
+             "are explained in GUIDE.md section 5.", ""]
     lines += verdict(cand, base, mc, mb)
     lines += headline_in_words(cand, base, mc, mb)
     lines += by_sector(cand, base, Sc, Sb, six, tree, lca)

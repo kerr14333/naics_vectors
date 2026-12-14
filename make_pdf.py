@@ -146,6 +146,9 @@ def main() -> None:
                            extension_configs={"toc": {"toc_depth": "2-3"}})
     body = md.convert(blank_line_before_lists(SRC.read_text(encoding="utf-8")))
     body = front_matter(body, md.toc)
+    # A "|" inside a table cell is written "\|" in Markdown so it doesn't end the cell;
+    # inside code the backslash survives conversion, so remove it here.
+    body = body.replace("\\|", "|")
     html = (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
             f'<base href="{ROOT.as_uri()}/">'
             f"<title>NAICS embeddings guide</title><style>{CSS % {'short': SHORT_TITLE}}</style>"

@@ -1,5 +1,5 @@
 """Compare every embedding version in out/<preset>/ and write out/<preset>/comparison.md.
-GUIDE section 5 explains how to read the report; section 5a shows the results.
+GUIDE section 5 explains how to read the report; section 6 shows the results.
 
 Most metrics use only the 6-digit codes, so every version is judged on the same set:
 

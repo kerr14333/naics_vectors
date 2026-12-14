@@ -37,7 +37,7 @@ bakery~cafe: 0.962  bakery~mine: 0.039
 eigenvalues: [0.019 0.982 1.999]
 ```
 
-The eigenvalues are all at least 0. Any matrix built as `V @ V.T` has that property, so it is a valid covariance matrix. That's why the project's similarity matrix can be the prior covariance of industry effects (lesson 5).
+The eigenvalues are all at least 0. Any matrix built as `V @ V.T` has that property, so it is a valid covariance matrix. That's why the project's similarity matrix can be used as one: in lesson 5 it becomes the covariance matrix of the industry random effects in a mixed model, so that similar industries get correlated effects.
 
 ## Step 2: a real model
 
@@ -73,7 +73,7 @@ Software Pub          0.74          0.69          0.73          0.69         0.7
 
 The pairs that belong together score highest (bakery with bread manufacturing, the two mining codes). Two things to notice:
 
-- **Nothing is below 0.69.** All these texts share English and business language, so scores sit in a narrow band. Only the *ranking* matters, which is why the project's scores all use ranks.
+- **Nothing is below 0.69.** All these texts share English and business language, so scores sit in a narrow band. For finding neighbours only the *ranking* matters, which is why the project's scores all use ranks. (When the matrix becomes a covariance in lesson 5, the levels matter too.)
 - **Retail Bakeries is closest to Bread Manufacturing**, though NAICS puts them in different sectors. The model knows meaning, not the NAICS tree. Lessons 3 and 4 add the tree.
 
 (The 1.01 is rounding: the GPU computes with fewer digits.)
